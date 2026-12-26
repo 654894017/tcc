@@ -24,16 +24,21 @@ tcc框架用于解决分布式场景多服务间的事务问题，该框架不�
 
 ```roomsql
 -- 创建事务表
-CREATE TABLE `tcc_main_log_order` (
+CREATE TABLE `tcc_global_log_order` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '自增主键',
   `biz_id` bigint NOT NULL COMMENT '业务id',
   `status` int NOT NULL DEFAULT '0' COMMENT '状态: 1 创建事务成功 2  回滚成功  3 完成本地事务成功  4 提交事务成功',
-  `version` int NOT NULL DEFAULT '0' COMMENT '版本号',
-  `last_update_time` bigint NOT NULL DEFAULT '0' COMMENT '最后更新时间',
-  `create_time` bigint NOT NULL DEFAULT '0' COMMENT '创建时间',
+  `is_dead` int NOT NULL DEFAULT '0' COMMENT '是否死亡标记: 0 否 1 是',
+  `partition` varchar(4) NOT NULL COMMENT '分片',
   `checked_times` int NOT NULL DEFAULT '0' COMMENT '失败检查次数',
-  PRIMARY KEY (`biz_id`),
-  KEY `idx_status_checked_times_create_time` (`status`,`checked_times`,`create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='主事务日志表';
+  `execute_time` bigint NOT NULL DEFAULT '0' COMMENT '执行时间',
+  `create_time` bigint NOT NULL DEFAULT '0' COMMENT '创建时间',
+  `last_update_time` bigint NOT NULL DEFAULT '0' COMMENT '最后更新时间',
+  `version` int NOT NULL DEFAULT '0' COMMENT '版本号',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_bizid` (`biz_id`),
+  KEY `idx_status_isdead_partition_executetime` (`status`,`is_dead`,`partition`,`execute_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='全局事务日志表';
 
 -- 创建订单表
 CREATE TABLE `tcc_demo_order` (
@@ -45,19 +50,21 @@ CREATE TABLE `tcc_demo_order` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 ```
 
-步骤2.积分服务创建子事务表
+步骤2.积分服务创建分支事务表
 
 ```roomsql
--- 创建子事务表
-CREATE TABLE `tcc_sub_log_order` (
+-- 创建分支事务表
+CREATE TABLE `tcc_branch_log_order` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '自增主键',
   `biz_id` bigint NOT NULL COMMENT '业务id',
-  `sub_biz_id` bigint NOT NULL DEFAULT '0' COMMENT '子业务id',
+  `branch_biz_id` bigint NOT NULL DEFAULT '0' COMMENT '分支业务id',
   `status` int NOT NULL DEFAULT '0' COMMENT '状态: 1 创建事务成功 2  提交事务成功  3 回滚事务成功',
   `version` int NOT NULL DEFAULT '0' COMMENT '版本号',
   `last_update_time` bigint NOT NULL DEFAULT '0' COMMENT '最后更新时间',
   `create_time` bigint NOT NULL DEFAULT '0' COMMENT '创建时间',
-  PRIMARY KEY (`biz_id`,`sub_biz_id`) USING BTREE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='子事务日志表';
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_biz_id_branch_biz_id` (`biz_id`,`branch_biz_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='分支事务日志表';
 
 -- 创建积分变动日志表
 CREATE TABLE `tcc_demo_points_changing_log` (
@@ -82,8 +89,8 @@ INSERT INTO `tcc_demo_user_points` (`user_id`, `points`) VALUES (12345678, 99999
 
 ### 注意事项
 
-事务表都是以`tcc_main_log_xxxx` 命名,子事务表都是以`tcc_sub_log_xxxx`命名,`xxxx`为业务分类,例如订单下单的业务,事务表命名为
-`tcc_main_log_order`, 子事务表命名为`tcc_sub_log_order`.
+事务表都是以`tcc_global_log_xxxx` 命名,分支事务表都是以`tcc_branch_log_xxxx`命名,`xxxx`为业务分类,例如订单下单的业务,事务表命名为
+`tcc_global_log_order`, 分支事务表命名为`tcc_branch_log_order`.
 
 步骤3.运行 com.damon.sample.points.PointsApplication
 
@@ -91,7 +98,7 @@ INSERT INTO `tcc_demo_user_points` (`user_id`, `points`) VALUES (12345678, 99999
 
 ### 下单服务
 
-下单服务继承TccMainService服务
+下单服务继承TccGlobalService服务
 
 ```java
 package com.damon.sample.order.application;
@@ -100,8 +107,8 @@ import cn.hutool.core.util.IdUtil;
 import com.damon.sample.order.client.IOrderApplicationService;
 import com.damon.sample.order.domain.gateway.IPointsGateway;
 import com.damon.sample.order.domain.Order;
-import com.damon.tcc.config.TccMainConfig;
-import com.damon.tcc.TccMainService;
+import com.damon.tcc.config.TccGlobalConfig;
+import com.damon.tcc.TccGlobalService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -111,12 +118,12 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Service
-public class OrderSubmitAppService extends TccMainService<Long, Map<String, Boolean>, Order> implements IOrderSubmitAppService {
+public class OrderSubmitAppService extends TccGlobalService<Long, Map<String, Boolean>, Order> implements IOrderSubmitAppService {
     private final JdbcTemplate jdbcTemplate;
     private final IPointsGateway pointsGateway;
 
     @Autowired
-    public OrderSubmitAppService(TccMainConfig config, IPointsGateway pointsGateway) {
+    public OrderSubmitAppService(TccGlobalConfig config, IPointsGateway pointsGateway) {
         super(config);
         this.jdbcTemplate = new JdbcTemplate(config.getDataSource());
         this.pointsGateway = pointsGateway;
@@ -216,15 +223,15 @@ public class OrderSubmitAppService extends TccMainService<Long, Map<String, Bool
 
 ### 积分服务
 
-积分服务继承TccSubService服务
+积分服务继承TccBranchService服务
 
 ```java
 package com.damon.sample.points.application;
 
 import com.damon.sample.points.client.IPointsDeductionAppService;
 import com.damon.sample.points.client.PointsDeductCmd;
-import com.damon.tcc.config.TccSubConfig;
-import com.damon.tcc.TccSubService;
+import com.damon.tcc.config.TccBranchConfig;
+import com.damon.tcc.TccBranchService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -233,12 +240,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
-public class PointsDeductionAppService extends TccSubService<Boolean, PointsDeductCmd> implements IPointsDeductionAppService {
+public class PointsDeductionAppService extends TccBranchService<Boolean, PointsDeductCmd> implements IPointsDeductionAppService {
     private final Logger log = LoggerFactory.getLogger(PointsDeductionAppService.class);
     private final JdbcTemplate jdbcTemplate;
 
     @Autowired
-    public PointsDeductionAppService(TccSubConfig config) {
+    public PointsDeductionAppService(TccBranchConfig config) {
         super(config);
         this.jdbcTemplate = new JdbcTemplate(config.getDataSource());
     }
@@ -311,23 +318,23 @@ public class PointsDeductionAppService extends TccSubService<Boolean, PointsDedu
 
 ### 1.关于幂等、悬挂、空回滚如何解决？
 
-采用“执行先判断”的思路。在子系统执行 Cancel 操作时，首先检查 tcc_sub_log_xxxx 表，判断事务是否已经完成或取消。若事务已完成，则不执行业务；若未执行，则执行
-Cancel 业务，并将 tcc_sub_log_xxxx 表中的日志状态更新为已取消。
+采用“执行先判断”的思路。在子系统执行 Cancel 操作时，首先检查 tcc_branch_log_xxxx 表，判断事务是否已经完成或取消。若事务已完成，则不执行业务；若未执行，则执行
+Cancel 业务，并将 tcc_branch_log_xxxx 表中的日志状态更新为已取消。
 
 以极端情况为例，当服务提供者的 Try 和 Cancel 操作同时执行（由于网络问题，Try 操作延迟到达业务服务器，主服务因等待超时调用了子服务的
 Cancel 动作），分以下情况处理：
 
-**先执行 Cancel 再执行 Try**：由于子事务已取消（tcc_sub_log_xxxx 表会新增一条取消日志），执行 Try 操作时会因
-tcc_sub_log_xxxx 表的 biz_id + sub_biz_id 唯一索引冲突而报错，子事务的 Try 操作将回滚。
+**先执行 Cancel 再执行 Try**：由于分支事务已取消（tcc_branch_log_xxxx 表会新增一条取消日志），执行 Try 操作时会因
+tcc_branch_log_xxxx 表的 biz_id + branch_biz_id 唯一索引冲突而报错，分支事务的 Try 操作将回滚。
 
 **先执行 Try 再执行 Cancel**：属于正常情况，Cancel 操作会正常执行。
 
-**Try 和 Cancel 同时执行**：依赖 tcc_sub_log_xxxx 表的 biz_id + sub_biz_id 唯一索引解决更新冲突。若 Try 先执行，Cancel
-操作会报错，上游服务重新发起 Cancel 即可；若 Cancel 先执行，Try 操作会因唯一索引冲突报错，此时无需处理，子事务的 Try 操作会回滚。
+**Try 和 Cancel 同时执行**：依赖 tcc_branch_log_xxxx 表的 biz_id + branch_biz_id 唯一索引解决更新冲突。若 Try 先执行，Cancel
+操作会报错，上游服务重新发起 Cancel 即可；若 Cancel 先执行，Try 操作会因唯一索引冲突报错，此时无需处理，分支事务的 Try 操作会回滚。
 
-### 2.tcc_sub_log_xxxx表事务需要和本地业务在一个数据库事务？
+### 2.tcc_branch_log_xxxx表事务需要和本地业务在一个数据库事务？
 
-需要。幂等、悬挂、空回滚问题的解决都依赖于 tcc_sub_log_xxxx 事务日志表，因此必须保证业务事务和 tcc_sub_log_xxxx
+需要。幂等、悬挂、空回滚问题的解决都依赖于 tcc_branch_log_xxxx 事务日志表，因此必须保证业务事务和 tcc_branch_log_xxxx
 表的事务处于同一个数据库事务中。
 
 ### 3.上游系统重放try、commit、cancel怎么处理？
@@ -335,19 +342,19 @@ tcc_sub_log_xxxx 表的 biz_id + sub_biz_id 唯一索引冲突而报错，子事
 调用方误触发的情况及处理方式如下：
 
 1.**已 Commit 的事务调用 Cancel**：增加事务是否已 Commit 的判断，已 Commit 的事务调用 Cancel 时不执行操作，同时使用
-tcc_sub_log_xxxx 表的 version 字段实现乐观锁，解决更新冲突问题。
+tcc_branch_log_xxxx 表的 version 字段实现乐观锁，解决更新冲突问题。
 
 2.**已Cancel 的事务调用 Commit**：增加事务是否已 Cancel 的判断，已 Cancel 的事务调用 Commit 时不执行操作，同样使用
-tcc_sub_log_xxxx 表的 version 字段实现乐观锁，解决更新冲突问题。
+tcc_branch_log_xxxx 表的 version 字段实现乐观锁，解决更新冲突问题。
 
-3.**已Cancel 或已 Commit 的事务调用 Try**：依赖 tcc_sub_log_xxxx 表的 biz_id + sub_biz_id 唯一索引解决更新冲突问题。
+3.**已Cancel 或已 Commit 的事务调用 Try**：依赖 tcc_branch_log_xxxx 表的 biz_id + branch_biz_id 唯一索引解决更新冲突问题。
 
-4.**重复 Try 操作**：依赖 tcc_sub_log_xxxx 表的 biz_id + sub_biz_id 唯一索引解决更新冲突问题。
+4.**重复 Try 操作**：依赖 tcc_branch_log_xxxx 表的 biz_id + branch_biz_id 唯一索引解决更新冲突问题。
 
-5.**重复 Commit 操作**：增加事务是否已 Commit 的判断，已 Commit 的事务调用 Commit 时不执行操作，使用 tcc_sub_log_xxxx 表的
+5.**重复 Commit 操作**：增加事务是否已 Commit 的判断，已 Commit 的事务调用 Commit 时不执行操作，使用 tcc_branch_log_xxxx 表的
 version 字段实现乐观锁，解决更新冲突问题。
 
-6.**重复 Cancel 操作**：增加事务是否已 Cancel 的判断，已 Cancel 的事务调用 Cancel 时不执行操作，使用 tcc_sub_log_xxxx 表的
+6.**重复 Cancel 操作**：增加事务是否已 Cancel 的判断，已 Cancel 的事务调用 Cancel 时不执行操作，使用 tcc_branch_log_xxxx 表的
 version 字段实现乐观锁，解决更新冲突问题。
 
 

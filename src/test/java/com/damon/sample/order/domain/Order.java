@@ -1,8 +1,8 @@
 package com.damon.sample.order.domain;
 
-import com.damon.tcc.annotation.BizId;
+import com.damon.tcc.annotation.GlobalBizId;
 
-public class Order implements BizId {
+public class Order implements GlobalBizId {
 
     private Long orderId;
     /**

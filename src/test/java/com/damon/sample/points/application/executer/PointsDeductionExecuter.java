@@ -1,8 +1,8 @@
 package com.damon.sample.points.application.executer;
 
 import com.damon.sample.points.client.PointsDeductCmd;
-import com.damon.tcc.TccSubService;
-import com.damon.tcc.config.TccSubConfig;
+import com.damon.tcc.TccBranchService;
+import com.damon.tcc.config.TccBranchConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,12 +11,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
-public class PointsDeductionExecuter extends TccSubService<Boolean, PointsDeductCmd> {
+public class PointsDeductionExecuter extends TccBranchService<Boolean, PointsDeductCmd> {
     private final Logger log = LoggerFactory.getLogger(PointsDeductionExecuter.class);
     private final JdbcTemplate jdbcTemplate;
 
     @Autowired
-    public PointsDeductionExecuter(TccSubConfig config) {
+    public PointsDeductionExecuter(TccBranchConfig config) {
         super(config);
         this.jdbcTemplate = new JdbcTemplate(config.getDataSource());
     }
@@ -37,7 +37,7 @@ public class PointsDeductionExecuter extends TccSubService<Boolean, PointsDeduct
                 throw new RuntimeException("用户积分不足 || 用户不存在");
             }
 
-            int result2 = jdbcTemplate.update("insert tcc_demo_points_changing_Log (user_id, change_points, change_type, biz_id, status) values(?,?,?,?,?)",
+            int result2 = jdbcTemplate.update("insert tcc_demo_points_changing_log (user_id, change_points, change_type, biz_id, status) values(?,?,?,?,?)",
                     cmd.getUserId(), cmd.getDeductionPoints(), 1, cmd.getOrderId(), 0);
 
             return true;
@@ -51,7 +51,7 @@ public class PointsDeductionExecuter extends TccSubService<Boolean, PointsDeduct
      */
     public void commit(PointsDeductCmd parameter) {
         super.commit(parameter, cmd -> {
-            int result = jdbcTemplate.update("update tcc_demo_points_changing_Log set status = 1 where biz_id = ?", cmd.getBizId());
+            int result = jdbcTemplate.update("update tcc_demo_points_changing_log set status = 1 where biz_id = ?", cmd.getBizId());
             if (result == 0) {
                 throw new RuntimeException("无效的业务id，无法积分commit");
             }
@@ -65,7 +65,7 @@ public class PointsDeductionExecuter extends TccSubService<Boolean, PointsDeduct
      */
     public void cancel(PointsDeductCmd parameter) {
         super.cancel(parameter, cmd -> {
-            int result = jdbcTemplate.update("update tcc_demo_points_changing_Log set status = 2 where biz_id = ?", cmd.getBizId());
+            int result = jdbcTemplate.update("update tcc_demo_points_changing_log set status = 2 where biz_id = ?", cmd.getBizId());
             if (result == 0) {
                 log.error("无效的业务id : {}，无法进行积分cancel", cmd.getBizId());
                 return;

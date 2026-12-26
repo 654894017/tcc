@@ -1,48 +1,57 @@
-package com.damon.tcc.sublog;
+package com.damon.tcc.branchlog;
 
 
-public class TccSubLog {
+public class TccBranchLog {
+    private Long id;
     private Long bizId;
-    private Long subBizId;
+    private Long branchBizId;
     private Integer status;
     private int version;
     private Long lastUpdateTime;
     private Long createTime;
 
-    public TccSubLog(Long bizId, Long subBizId) {
+    public TccBranchLog(Long bizId, Long branchBizId) {
         this.bizId = bizId;
-        this.status = TccSubLogStatusEnum.PREPARE.getStatus();
+        this.status = TccBranchLogStatusEnum.PREPARE.getStatus();
         this.version = 0;
         this.createTime = System.currentTimeMillis();
         this.lastUpdateTime = createTime;
-        this.subBizId = subBizId;
+        this.branchBizId = branchBizId;
     }
 
-    public TccSubLog() {
+    public TccBranchLog() {
     }
 
     public void commit() {
-        this.status = TccSubLogStatusEnum.COMMITTED.getStatus();
+        this.status = TccBranchLogStatusEnum.COMMITTED.getStatus();
         this.version = this.version + 1;
         this.lastUpdateTime = System.currentTimeMillis();
     }
 
     public void cancel() {
-        this.status = TccSubLogStatusEnum.CANCELED.getStatus();
+        this.status = TccBranchLogStatusEnum.CANCELED.getStatus();
         this.version = this.version + 1;
         this.lastUpdateTime = System.currentTimeMillis();
     }
 
     public Boolean isCreated() {
-        return TccSubLogStatusEnum.PREPARE.getStatus().equals(this.status);
+        return TccBranchLogStatusEnum.PREPARE.getStatus().equals(this.status);
     }
 
     public Boolean isCommited() {
-        return TccSubLogStatusEnum.COMMITTED.getStatus().equals(this.status);
+        return TccBranchLogStatusEnum.COMMITTED.getStatus().equals(this.status);
     }
 
     public Boolean isCanceled() {
-        return TccSubLogStatusEnum.CANCELED.getStatus().equals(this.status);
+        return TccBranchLogStatusEnum.CANCELED.getStatus().equals(this.status);
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public Long getBizId() {
@@ -85,11 +94,11 @@ public class TccSubLog {
         this.createTime = createTime;
     }
 
-    public Long getSubBizId() {
-        return subBizId;
+    public Long getBranchBizId() {
+        return branchBizId;
     }
 
-    public void setSubBizId(Long subBizId) {
-        this.subBizId = subBizId;
+    public void setBranchBizId(Long branchBizId) {
+        this.branchBizId = branchBizId;
     }
 }

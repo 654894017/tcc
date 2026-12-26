@@ -3,8 +3,8 @@ package com.damon.sample.order.application.executer;
 import cn.hutool.core.util.IdUtil;
 import com.damon.sample.order.domain.Order;
 import com.damon.sample.order.domain.gateway.IPointsGateway;
-import com.damon.tcc.TccMainService;
-import com.damon.tcc.config.TccMainConfig;
+import com.damon.tcc.TccGlobalService;
+import com.damon.tcc.config.TccGlobalConfig;
 import com.damon.tcc.exception.TccLocalTransactionException;
 import com.damon.tcc.exception.TccPrepareException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,12 +16,12 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Service
-public class OrderSubmitExecuter extends TccMainService<Long, Map<String, Boolean>, Order> {
+public class OrderSubmitExecuter extends TccGlobalService<Long, Map<String, Boolean>, Order> {
     private final JdbcTemplate jdbcTemplate;
     private final IPointsGateway pointsGateway;
 
     @Autowired
-    public OrderSubmitExecuter(TccMainConfig config, IPointsGateway pointsGateway) {
+    public OrderSubmitExecuter(TccGlobalConfig config, IPointsGateway pointsGateway) {
         super(config);
         this.jdbcTemplate = new JdbcTemplate(config.getDataSource());
         this.pointsGateway = pointsGateway;

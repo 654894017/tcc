@@ -1,88 +1,104 @@
-package com.damon.tcc.mainrunnable;
+package com.damon.tcc.globalrunnable;
 
-import com.damon.tcc.annotation.BizId;
+import com.damon.tcc.annotation.GlobalBizId;
+import com.damon.tcc.config.TccCheckConfig;
 import com.damon.tcc.exception.BizIdInvalidException;
-import com.damon.tcc.mainlog.ITccMainLogService;
-import com.damon.tcc.mainlog.TccMainLog;
+import com.damon.tcc.globallog.ITccGlobalLogService;
+import com.damon.tcc.globallog.TccGlobalLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-public class TccMasterLogAsyncCheckRunnable<O extends BizId> implements Runnable {
-    private final Logger log = LoggerFactory.getLogger(TccMasterLogAsyncCheckRunnable.class);
-    private final ITccMainLogService tccLogService;
+public class TccGlobalLogAsyncCheckRunnable<O extends GlobalBizId> implements Runnable {
+    private final Logger log = LoggerFactory.getLogger(TccGlobalLogAsyncCheckRunnable.class);
+    private final ITccGlobalLogService tccLogService;
     private final String bizType;
     private final Consumer<O> commitPhaseConsumer;
     private final Consumer<O> cancelPhaseConsumer;
     private Function<Long, O> callbackParameterFunction;
-    private TccMainLog tccMainLog;
+    private TccGlobalLog tccGlobalLog;
     private O parameter;
+    private final TccCheckConfig checkConfig;
 
-    public TccMasterLogAsyncCheckRunnable(
-            ITccMainLogService tccLogService,
+    public TccGlobalLogAsyncCheckRunnable(
+            ITccGlobalLogService tccLogService,
             String bizType,
             Consumer<O> commitPhaseConsumer,
             Consumer<O> cancelPhaseConsumer,
-            O parameter
+            O parameter,
+            TccCheckConfig checkConfig
     ) {
         this.tccLogService = tccLogService;
         this.bizType = bizType;
         this.commitPhaseConsumer = commitPhaseConsumer;
         this.cancelPhaseConsumer = cancelPhaseConsumer;
         this.parameter = parameter;
+        this.checkConfig = checkConfig;
     }
 
-    public TccMasterLogAsyncCheckRunnable(
-            ITccMainLogService tccLogService, String bizType,
+    public TccGlobalLogAsyncCheckRunnable(
+            ITccGlobalLogService tccLogService, String bizType,
             Consumer<O> commitPhaseConsumer,
             Consumer<O> cancelPhaseConsumer,
             Function<Long, O> callbackParameterFunction,
-            TccMainLog tccMainLog
+            TccGlobalLog tccGlobalLog,
+            TccCheckConfig checkConfig
     ) {
         this.callbackParameterFunction = callbackParameterFunction;
         this.tccLogService = tccLogService;
         this.bizType = bizType;
         this.commitPhaseConsumer = commitPhaseConsumer;
         this.cancelPhaseConsumer = cancelPhaseConsumer;
-        this.tccMainLog = tccMainLog;
+        this.tccGlobalLog = tccGlobalLog;
+        this.checkConfig = checkConfig;
     }
 
     @Override
     public void run() {
         try {
             if (parameter == null) {
-                parameter = callbackParameterFunction.apply(tccMainLog.getBizId());
+                parameter = callbackParameterFunction.apply(tccGlobalLog.getBizId());
                 if (parameter == null) {
-                    throw new BizIdInvalidException("Invalid Business ID: " + tccMainLog.getBizId());
+                    throw new BizIdInvalidException("Invalid Business ID: " + tccGlobalLog.getBizId());
                 }
-            }
-            if (tccMainLog == null) {
-                tccMainLog = tccLogService.get(parameter.getBizId());
-                if (tccMainLog == null) {
+            }else{
+                tccGlobalLog = tccLogService.get(parameter.getBizId());
+                if (tccGlobalLog == null) {
                     throw new BizIdInvalidException("Invalid Business ID: " + parameter.getBizId());
                 }
             }
-            this.check(parameter, tccMainLog);
+            this.check(parameter, tccGlobalLog);
         } catch (Exception e) {
             handleException(e);
         }
     }
 
     protected void handleException(Exception e) {
+        Long bizId = resolveBizId();
         try {
-            log.error("Business Type: {}, Business ID: {}, Asynchronous check failed", bizType, parameter.getBizId(), e);
-            TccMainLog mainLog = tccLogService.get(tccMainLog.getBizId());
-            if (mainLog == null) {
-                log.error("Business Type: {}, Business ID: {}, Invalid BizId", bizType, parameter.getBizId(), e);
+            log.error("Business Type: {}, Business ID: {}, Asynchronous check failed", bizType, bizId, e);
+            if (bizId == null) {
                 return;
             }
-            mainLog.check();
-            tccLogService.update(mainLog);
+            TccGlobalLog globalLog = tccLogService.get(bizId);
+            if (globalLog == null) {
+                log.error("Business Type: {}, Business ID: {}, Invalid BizId", bizType, bizId);
+                return;
+            }
+            globalLog.check(checkConfig);
+            tccLogService.update(globalLog);
         } catch (Exception exception) {
-            log.error("Business Type: {}, Business ID: {}, Failed to update retry count for log", bizType, parameter.getBizId(), exception);
+            log.error("Business Type: {}, Business ID: {}, Failed to update retry count for log", bizType, bizId, exception);
         }
+    }
+
+    private Long resolveBizId() {
+        if (parameter != null) {
+            return parameter.getBizId();
+        }
+        return tccGlobalLog != null ? tccGlobalLog.getBizId() : null;
     }
 
     /**
@@ -94,21 +110,21 @@ public class TccMasterLogAsyncCheckRunnable<O extends BizId> implements Runnable
      *
      * @param parameter
      */
-    protected void check(O parameter, TccMainLog tccMainLog) {
-        if (tccMainLog.isCommited() || tccMainLog.isRollbacked()) {
+    protected void check(O parameter, TccGlobalLog tccGlobalLog) {
+        if (tccGlobalLog.isCommited() || tccGlobalLog.isRollbacked()) {
             log.warn("The corresponding TCC log has already been committed or rolled back. Skipping commit state check. Business Type: {}, Business ID: {}",
                     bizType, parameter.getBizId());
             return;
         }
-        if (tccMainLog.isLocalCommited()) {
-            tccMainLog.commit();
+        if (tccGlobalLog.isLocalCommited()) {
+            tccGlobalLog.commit();
             commitPhaseConsumer.accept(parameter);
-            tccLogService.update(tccMainLog);
+            tccLogService.update(tccGlobalLog);
             log.info("Business Type: {}, Business ID: {}, Asynchronous retry commit successful", bizType, parameter.getBizId());
         } else {
-            tccMainLog.rollback();
+            tccGlobalLog.rollback();
             cancelPhaseConsumer.accept(parameter);
-            tccLogService.update(tccMainLog);
+            tccLogService.update(tccGlobalLog);
             log.info("Business Type: {}, Business ID: {}, Asynchronous retry cancel successful", bizType, parameter.getBizId());
         }
     }

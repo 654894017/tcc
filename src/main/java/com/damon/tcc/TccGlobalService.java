@@ -1,14 +1,15 @@
 package com.damon.tcc;
 
 import cn.hutool.core.thread.NamedThreadFactory;
-import com.damon.tcc.annotation.BizId;
-import com.damon.tcc.config.TccMainConfig;
+import com.damon.tcc.annotation.GlobalBizId;
+import com.damon.tcc.config.TccGlobalConfig;
+import com.damon.tcc.exception.BizIdInvalidException;
 import com.damon.tcc.exception.TccLocalTransactionException;
 import com.damon.tcc.exception.TccPrepareException;
-import com.damon.tcc.mainlog.ITccMainLogService;
-import com.damon.tcc.mainlog.TccMainLog;
-import com.damon.tcc.mainrunnable.TccMasterLogAsyncCheckRunnable;
-import com.damon.tcc.mainrunnable.TccMasterLogAsyncCommitRunnable;
+import com.damon.tcc.globallog.ITccGlobalLogService;
+import com.damon.tcc.globallog.TccGlobalLog;
+import com.damon.tcc.globalrunnable.TccGlobalLogAsyncCheckRunnable;
+import com.damon.tcc.globalrunnable.TccGlobalLogAsyncCommitRunnable;
 import com.damon.tcc.transaction.ILocalTransactionService;
 import com.damon.tcc.transaction.TccLocalTransactionSupplier;
 import com.damon.tcc.utils.ShardTailNumber;
@@ -23,69 +24,45 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 
-public abstract class TccMainService<R, D, C extends BizId> {
-    private final Logger log = LoggerFactory.getLogger(TccMainService.class);
-    private final ExecutorService asyncCommitExecutorService;
-    private final ExecutorService asyncCheckExecutorService;
-    private final ITccMainLogService tccLogService;
+public abstract class TccGlobalService<R, D, C extends GlobalBizId> {
+    private final Logger log = LoggerFactory.getLogger(TccGlobalService.class);
+    private final ExecutorService asyncExecutorService;
+    private final ITccGlobalLogService tccLogService;
     private final ILocalTransactionService localTransactionService;
     private final String bizType;
-    private final TccMainConfig tccMainConfig;
+    private final TccGlobalConfig tccGlobalConfig;
 
-    public TccMainService(TccMainConfig config) {
+    public TccGlobalService(TccGlobalConfig config) {
         this.tccLogService = config.getTccLogService();
         this.bizType = config.getBizType();
         this.localTransactionService = config.getLocalTransactionService();
-        this.asyncCommitExecutorService = new ThreadPoolExecutor(
-                config.getAsyncCommitThreadMinNumber(),
-                config.getAsyncCommitThreadMaxNumber(),
+        this.asyncExecutorService = new ThreadPoolExecutor(
+                config.getAsyncThreadMinNumber(),
+                config.getAsyncThreadMaxNumber(),
                 120L, TimeUnit.SECONDS,
-                new LinkedBlockingQueue<>(config.getAsyncCommitQueueSize()),
-                new NamedThreadFactory(config.getBizType() + "-tcc-async-commit-pool-", false),
+                new LinkedBlockingQueue<>(config.getAsyncQueueSize()),
+                new NamedThreadFactory(config.getBizType() + "-tcc-async-pool-", false),
                 new ThreadPoolExecutor.CallerRunsPolicy()
         );
-        this.asyncCheckExecutorService = new ThreadPoolExecutor(
-                config.getAsyncCheckThreadMinNumber(),
-                config.getAsyncCheckThreadMaxNumber(),
-                60L,
-                TimeUnit.SECONDS,
-                new LinkedBlockingQueue<>(config.getAsyncCheckQueueSize()),
-                new NamedThreadFactory(config.getBizType() + "-tcc-async-check-pool-", false),
-                new ThreadPoolExecutor.CallerRunsPolicy()
-        );
-        this.tccMainConfig = config;
+        this.tccGlobalConfig = config;
     }
 
-    protected TccFailedLogIterator queryFailedLogs(String tailNumber) {
-        Integer failedLogsTotal = tccLogService.getFailedLogsTotal(tailNumber, tccMainConfig.getFailedCheckTimes());
-        log.info("Query failed logs total: {}, tailNumber: {}", failedLogsTotal, tailNumber);
-        Integer totalPage = (failedLogsTotal + tccMainConfig.getTccFailedLogPageSize() - 1) / tccMainConfig.getTccFailedLogPageSize();
-        return new TccFailedLogIterator(totalPage, pageNumber ->
-                tccLogService.queryFailedLogs(
-                        tailNumber,
-                        tccMainConfig.getFailedCheckTimes(),
-                        tccMainConfig.getTccFailedLogPageSize(),
-                        pageNumber
-                )
+    protected TccFailedLogIterator queryFailedLogs(String partition) {
+        int pageSize = tccGlobalConfig.getTccFailedLogPageSize();
+        return new TccFailedLogIterator(pageSize, lastId ->
+                tccLogService.queryFailedLogsById(partition, pageSize, lastId)
         );
     }
 
-    protected TccFailedLogIterator queryDeadLogs(String tailNumber) {
-        Integer deadLogsTotal = tccLogService.getDeadLogsTotal(tailNumber, tccMainConfig.getFailedCheckTimes());
-        log.info("Query dead logs total: {}, tailNumber: {}", deadLogsTotal, tailNumber);
-        Integer totalPage = (deadLogsTotal + tccMainConfig.getTccFailedLogPageSize() - 1) / tccMainConfig.getTccFailedLogPageSize();
-        return new TccFailedLogIterator(totalPage, pageNumber ->
-                tccLogService.queryDeadLogs(
-                        tailNumber,
-                        tccMainConfig.getFailedCheckTimes(),
-                        tccMainConfig.getTccFailedLogPageSize(),
-                        pageNumber
-                )
+    protected TccFailedLogIterator queryDeadLogs(String partition) {
+        int pageSize = tccGlobalConfig.getTccFailedLogPageSize();
+        return new TccFailedLogIterator(pageSize, lastId ->
+                tccLogService.queryDeadLogsById(partition, pageSize, lastId)
         );
     }
 
     private void executeLogCheck(Integer shardTotal, Integer shardIndex, Function<String, TccFailedLogIterator> queryFunc) {
-        List<String> tailNumbers = new ShardTailNumber(shardTotal, shardIndex, tccMainConfig.getTailLength()).generateTailNumbers();
+        List<String> tailNumbers = new ShardTailNumber(shardTotal, shardIndex, tccGlobalConfig.getPartitionLength()).generateTailNumbers();
         tailNumbers.forEach(tailNumber -> {
             TccFailedLogIterator iterator = queryFunc.apply(tailNumber);
             check(iterator);
@@ -116,16 +93,17 @@ public abstract class TccMainService<R, D, C extends BizId> {
 
     protected void check(TccFailedLogIterator iterator) {
         while (iterator.hasNext()) {
-            List<TccMainLog> tccMainLogs = iterator.next();
-            tccMainLogs.forEach(tccLog -> {
-                asyncCheckExecutorService.execute(
-                        new TccMasterLogAsyncCheckRunnable<>(
+            List<TccGlobalLog> tccGlobalLogs = iterator.next();
+            tccGlobalLogs.forEach(tccLog -> {
+                asyncExecutorService.execute(
+                        new TccGlobalLogAsyncCheckRunnable<>(
                                 tccLogService,
                                 bizType,
                                 this::commit,
                                 this::cancel,
                                 this::callbackParameter,
-                                tccLog
+                                tccLog,
+                                tccGlobalConfig.getCheckConfig()
                         )
                 );
             });
@@ -143,20 +121,23 @@ public abstract class TccMainService<R, D, C extends BizId> {
      * @throws TccLocalTransactionException
      */
     protected R process(C parameter) throws TccPrepareException, TccLocalTransactionException {
-        TccMainLog tccMainLog = createTccMainLog(parameter);
+        if (parameter == null || parameter.getBizId() == null) {
+            throw new BizIdInvalidException("Business ID must not be null, Business Type: " + bizType);
+        }
+        TccGlobalLog tccGlobalLog = createTccGlobalLog(parameter);
         log.info("Business Type: {}, Business ID: {}, Transaction log created successfully", bizType, parameter.getBizId());
         D processData = this.executePrepare(parameter);
         log.info("Business Type: {}, Business ID: {}, Pre-execution successful", bizType, parameter.getBizId());
-        R result = this.executeLocalTransaction(parameter, tccMainLog, processData);
+        R result = this.executeLocalTransaction(parameter, tccGlobalLog, processData);
         log.info("Business Type: {}, Business ID: {}, Local transaction successful", bizType, parameter.getBizId());
-        this.executeCommit(parameter, tccMainLog);
+        this.executeCommit(parameter, tccGlobalLog);
         return result;
     }
 
-    private TccMainLog createTccMainLog(C parameter) {
-        TccMainLog tccMainLog = new TccMainLog(parameter.getBizId());
-        tccLogService.create(tccMainLog);
-        return tccMainLog;
+    private TccGlobalLog createTccGlobalLog(C parameter) {
+        TccGlobalLog tccGlobalLog = new TccGlobalLog(parameter.getBizId(), tccGlobalConfig.getCheckConfig());
+        tccLogService.create(tccGlobalLog);
+        return tccGlobalLog;
     }
 
     private D executePrepare(C parameter) {
@@ -164,37 +145,39 @@ public abstract class TccMainService<R, D, C extends BizId> {
             return prepare(parameter);
         } catch (Exception exception) {
             log.error("Business Type: {}, Business ID: {}, Pre-execution failed", bizType, parameter.getBizId(), exception);
-            asyncCommitExecutorService.execute(
-                    new TccMasterLogAsyncCheckRunnable<>(
+            asyncExecutorService.execute(
+                    new TccGlobalLogAsyncCheckRunnable<>(
                             tccLogService,
                             bizType,
                             this::commit,
                             this::cancel,
-                            parameter
+                            parameter,
+                            tccGlobalConfig.getCheckConfig()
                     )
             );
             throw new TccPrepareException(exception);
         }
     }
 
-    private void executeCommit(C parameter, TccMainLog tccMainLog) {
-        asyncCommitExecutorService.execute(
-                new TccMasterLogAsyncCommitRunnable<>(
+    private void executeCommit(C parameter, TccGlobalLog tccGlobalLog) {
+        asyncExecutorService.execute(
+                new TccGlobalLogAsyncCommitRunnable<>(
                         tccLogService,
-                        tccMainLog,
+                        tccGlobalLog,
                         bizType,
                         this::commit,
-                        parameter
+                        parameter,
+                        tccGlobalConfig.getCheckConfig()
                 )
         );
     }
 
-    private R executeLocalTransaction(C parameter, TccMainLog tccMainLog, D processData) {
+    private R executeLocalTransaction(C parameter, TccGlobalLog tccGlobalLog, D processData) {
         try {
             return localTransactionService.execute(
                     new TccLocalTransactionSupplier<>(
                             tccLogService,
-                            tccMainLog,
+                            tccGlobalLog,
                             this::executeLocalTransaction,
                             parameter,
                             processData
@@ -202,13 +185,14 @@ public abstract class TccMainService<R, D, C extends BizId> {
             );
         } catch (Exception exception) {
             log.error("Business Type: {}, Business ID: {}, Local transaction execution failed", bizType, parameter.getBizId(), exception);
-            asyncCommitExecutorService.execute(
-                    new TccMasterLogAsyncCheckRunnable<>(
+            asyncExecutorService.execute(
+                    new TccGlobalLogAsyncCheckRunnable<>(
                             tccLogService,
                             bizType,
                             this::commit,
                             this::cancel,
-                            parameter
+                            parameter,
+                            tccGlobalConfig.getCheckConfig()
                     )
             );
             throw new TccLocalTransactionException(exception);

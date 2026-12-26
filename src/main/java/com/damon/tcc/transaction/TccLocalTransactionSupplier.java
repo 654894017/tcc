@@ -1,27 +1,27 @@
 package com.damon.tcc.transaction;
 
-import com.damon.tcc.annotation.BizId;
-import com.damon.tcc.mainlog.ITccMainLogService;
-import com.damon.tcc.mainlog.TccMainLog;
+import com.damon.tcc.annotation.GlobalBizId;
+import com.damon.tcc.globallog.ITccGlobalLogService;
+import com.damon.tcc.globallog.TccGlobalLog;
 
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
 
-public class TccLocalTransactionSupplier<R, PD, O extends BizId> implements Supplier<R> {
-    private final ITccMainLogService tccLogService;
-    private final TccMainLog tccMainLog;
+public class TccLocalTransactionSupplier<R, PD, O extends GlobalBizId> implements Supplier<R> {
+    private final ITccGlobalLogService tccLogService;
+    private final TccGlobalLog tccGlobalLog;
     private final BiFunction<O, PD, R> localTransactionPhaseFunction;
     private final O parameter;
     private final PD processData;
 
     public TccLocalTransactionSupplier(
-            ITccMainLogService tccLogService,
-            TccMainLog tccMainLog,
+            ITccGlobalLogService tccLogService,
+            TccGlobalLog tccGlobalLog,
             BiFunction<O, PD, R> localTransactionPhaseFunction,
             O parameter,
             PD processData
     ) {
-        this.tccMainLog = tccMainLog;
+        this.tccGlobalLog = tccGlobalLog;
         this.tccLogService = tccLogService;
         this.localTransactionPhaseFunction = localTransactionPhaseFunction;
         this.parameter = parameter;
@@ -30,8 +30,8 @@ public class TccLocalTransactionSupplier<R, PD, O extends BizId> implements Supp
 
     @Override
     public R get() {
-        tccMainLog.commitLocal();
-        tccLogService.update(tccMainLog);
+        tccGlobalLog.commitLocal();
+        tccLogService.update(tccGlobalLog);
         return localTransactionPhaseFunction.apply(parameter, processData);
     }
 }

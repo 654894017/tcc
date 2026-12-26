@@ -1,8 +1,8 @@
 package com.damon.sample.points.client;
 
-import com.damon.tcc.annotation.SubBizId;
+import com.damon.tcc.annotation.BranchBizId;
 
-public class PointsDeductCmd implements SubBizId {
+public class PointsDeductCmd implements BranchBizId {
 
     private Long orderId;
 
@@ -40,7 +40,7 @@ public class PointsDeductCmd implements SubBizId {
     }
 
     @Override
-    public Long getSubBizId() {
+    public Long getBranchBizId() {
         return userId;
     }
 }

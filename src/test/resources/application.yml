@@ -13,7 +13,7 @@ server:
     threads:
       max: 200 #最大的工作线程， 默认是200
       min-spare: 5 #最小工作线程, 默认是10
-    accept-count: 200 #tomcat启动的线程达到最大值, 接受排队的请求个数,默认100
+    accept-count: 2000 #tomcat启动的线程达到最大值, 接受排队的请求个数,默认100
     max-connections: 2000 #最大连接数, 并发数
     connection-timeout: 10000 #建立连接的超时时间, 单位是毫秒
   servlet:
@@ -22,7 +22,7 @@ server:
 # application.yml
 logging:
   level:
-    com.damon: ERROR
-    org.springframework.jdbc.core.JdbcTemplate: ERROR
-    org.hibernate.SQL: ERROR
-    org.hibernate.type.descriptor.sql.BasicBinder: ERROR
+    com.damon: INFO
+    org.springframework.jdbc.core.JdbcTemplate: INFO
+    org.hibernate.SQL: INFO
+    org.hibernate.type.descriptor.sql.BasicBinder: INFO

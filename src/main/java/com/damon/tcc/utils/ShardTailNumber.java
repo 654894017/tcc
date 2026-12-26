@@ -23,7 +23,7 @@ public class ShardTailNumber {
      * @param tailLength 尾号长度
      */
     public ShardTailNumber(int shardTotal, int shardIndex, int tailLength) {
-        if (shardTotal <= 0 || shardIndex < 0 || shardIndex >= shardTotal || tailLength <= 0) {
+        if (shardTotal <= 0 || shardIndex < 0 || shardIndex >= shardTotal || tailLength <= 0 || tailLength > 9) {
             throw new IllegalArgumentException("分片参数不合法");
         }
         this.shardTotal = shardTotal;

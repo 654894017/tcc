@@ -1,11 +1,11 @@
-package com.damon.tcc.mainlog;
+package com.damon.tcc.globallog;
 
 /**
  * 正常状态流转：  1 -> 3 -> 4
  * <p>
  * 异常状态流转：  3 -> 4  ;   1 -> 2
  */
-public enum TccMainLogStatusEnum {
+public enum TccGlobalLogStatusEnum {
     CREATED(1, "创建事务成功"),
     ROOBACKED(2, "回滚事务成功"),
     LOCAL_COMMITED(3, "完成本地事务成功"),
@@ -13,7 +13,7 @@ public enum TccMainLogStatusEnum {
     private final Integer status;
     private final String message;
 
-    TccMainLogStatusEnum(Integer status, String message) {
+    TccGlobalLogStatusEnum(Integer status, String message) {
         this.status = status;
         this.message = message;
     }

@@ -1,31 +1,31 @@
 package com.damon.tcc.config;
 
-import com.damon.tcc.sublog.ITccSubLogService;
-import com.damon.tcc.sublog.TccSubLogService;
+import com.damon.tcc.branchlog.ITccBranchLogService;
+import com.damon.tcc.branchlog.TccBranchLogService;
 import com.damon.tcc.transaction.ILocalTransactionService;
 
 import javax.sql.DataSource;
 
-public class TccSubConfig {
+public class TccBranchConfig {
 
     private final DataSource dataSource;
-    private ITccSubLogService tccSubLogService;
+    private ITccBranchLogService tccBranchLogService;
     private ILocalTransactionService localTransactionService;
     private String bizType;
 
-    public TccSubConfig(DataSource dataSource, String bizType, ILocalTransactionService localTransactionService) {
-        this.tccSubLogService = new TccSubLogService(dataSource, bizType);
+    public TccBranchConfig(DataSource dataSource, String bizType, ILocalTransactionService localTransactionService) {
+        this.tccBranchLogService = new TccBranchLogService(dataSource, bizType);
         this.localTransactionService = localTransactionService;
         this.bizType = bizType;
         this.dataSource = dataSource;
     }
 
-    public ITccSubLogService getTccSubLogService() {
-        return tccSubLogService;
+    public ITccBranchLogService getTccBranchLogService() {
+        return tccBranchLogService;
     }
 
-    public void setTccSubLogService(ITccSubLogService tccSubLogService) {
-        this.tccSubLogService = tccSubLogService;
+    public void setTccBranchLogService(ITccBranchLogService tccBranchLogService) {
+        this.tccBranchLogService = tccBranchLogService;
     }
 
     public ILocalTransactionService getLocalTransactionService() {

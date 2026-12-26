@@ -4,3 +4,5 @@
 /target/test-classes/application-prod.yml
 /target/test-classes/sql/order.sql
 /target/test-classes/sql/points.sql
+/target/
+/.idea/
