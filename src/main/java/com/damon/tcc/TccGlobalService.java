@@ -47,17 +47,17 @@ public abstract class TccGlobalService<R, D, C extends GlobalBizId> {
         this.tccGlobalConfig = config;
     }
 
-    protected TccFailedLogIterator queryFailedLogs(String partition) {
+    protected TccFailedLogIterator queryFailedLogs(String shard) {
         int pageSize = tccGlobalConfig.getTccFailedLogPageSize();
         return new TccFailedLogIterator(pageSize, lastId ->
-                tccLogService.queryFailedLogsById(partition, pageSize, lastId)
+                tccLogService.queryFailedLogsById(shard, pageSize, lastId)
         );
     }
 
-    protected TccFailedLogIterator queryDeadLogs(String partition) {
+    protected TccFailedLogIterator queryDeadLogs(String shard) {
         int pageSize = tccGlobalConfig.getTccFailedLogPageSize();
         return new TccFailedLogIterator(pageSize, lastId ->
-                tccLogService.queryDeadLogsById(partition, pageSize, lastId)
+                tccLogService.queryDeadLogsById(shard, pageSize, lastId)
         );
     }
 
@@ -69,10 +69,6 @@ public abstract class TccGlobalService<R, D, C extends GlobalBizId> {
         });
     }
 
-    protected void executeDeadLogCheck() {
-        this.executeDeadLogCheck(1, 0);
-    }
-
     /**
      * 执行一次死信日志检查
      */
@@ -80,9 +76,6 @@ public abstract class TccGlobalService<R, D, C extends GlobalBizId> {
         executeLogCheck(shardTotal, shardIndex, this::queryDeadLogs);
     }
 
-    protected void executeFailedLogCheck() {
-        this.executeFailedLogCheck(1, 0);
-    }
 
     /**
      * 执行事务状态检查，供上游业务系统调用

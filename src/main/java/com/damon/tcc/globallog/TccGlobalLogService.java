@@ -11,11 +11,11 @@ import javax.sql.DataSource;
 import java.util.List;
 
 public class TccGlobalLogService implements ITccGlobalLogService {
-    private final String INSETR_TCC_LOG = "insert into tcc_global_log_%s (biz_id, status, is_dead, `partition`, checked_times, execute_time, create_time, last_update_time, version) values(?, ?, ?, ?, ?, ?, ?, ?, ?)";
-    private final String UPDATE_TCC_LOG = "update tcc_global_log_%s set version = ? , status = ?, last_update_time = ?, checked_times = ?, is_dead = ?, execute_time = ? where biz_id = ? and version = ?";
-    private final String GET_TCC_LOG = "select * from tcc_global_log_%s where biz_id = ? ";
-    private final String QUERY_FAILED_TCC_LOG_BY_ID = "select * from tcc_global_log_%s where status in (1,3) and is_dead = 0 and `partition` = ? and id > ? and execute_time <= ?  order by id asc limit ?";
-    private final String QUERY_DEAD_TCC_LOG_BY_ID = "select * from tcc_global_log_%s where status in (1,3) and is_dead = 1 and `partition` = ? and id > ? and execute_time <= ? order by id asc limit ?";
+    private final String INSETR_TCC_LOG = "insert into %s_tcc_global_log (biz_id, status, is_dead, `shard`, checked_times, execute_time, create_time, last_update_time, version) values(?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    private final String UPDATE_TCC_LOG = "update %s_tcc_global_log set version = ? , status = ?, last_update_time = ?, checked_times = ?, is_dead = ?, execute_time = ? where biz_id = ? and version = ?";
+    private final String GET_TCC_LOG = "select * from %s_tcc_global_log where biz_id = ? ";
+    private final String QUERY_FAILED_TCC_LOG_BY_ID = "select * from %s_tcc_global_log where status in (1,3) and is_dead = 0 and `shard` = ? and id > ? and execute_time <= ?  order by id asc limit ?";
+    private final String QUERY_DEAD_TCC_LOG_BY_ID = "select * from %s_tcc_global_log where status in (1,3) and is_dead = 1 and `shard` = ? and id > ? and execute_time <= ? order by id asc limit ?";
     private final String bizType;
     private final JdbcTemplate jdbcTemplate;
     private final RandomNumber randomNumber;
@@ -65,23 +65,23 @@ public class TccGlobalLogService implements ITccGlobalLogService {
     }
 
     @Override
-    public List<TccGlobalLog> queryFailedLogsById(String partition, Integer pageSize, Long lastId) {
+    public List<TccGlobalLog> queryFailedLogsById(String shard, Integer pageSize, Long lastId) {
         return jdbcTemplate.query(String.format(QUERY_FAILED_TCC_LOG_BY_ID, bizType),
                 new BeanPropertyRowMapper<>(TccGlobalLog.class),
-                partition,
-                System.currentTimeMillis(),
+                shard,
                 lastId,
+                System.currentTimeMillis(),
                 pageSize
         );
     }
 
     @Override
-    public List<TccGlobalLog> queryDeadLogsById(String partition, Integer pageSize, Long lastId) {
+    public List<TccGlobalLog> queryDeadLogsById(String shard, Integer pageSize, Long lastId) {
         return jdbcTemplate.query(String.format(QUERY_DEAD_TCC_LOG_BY_ID, bizType),
                 new BeanPropertyRowMapper<>(TccGlobalLog.class),
-                partition,
-                System.currentTimeMillis(),
+                shard,
                 lastId,
+                System.currentTimeMillis(),
                 pageSize
         );
     }

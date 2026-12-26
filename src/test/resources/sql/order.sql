@@ -1,11 +1,11 @@
 -- 创建事务表
-CREATE TABLE `tcc_global_log_order`
+CREATE TABLE `order_tcc_global_log`
 (
     `id`               bigint NOT NULL AUTO_INCREMENT COMMENT '自增主键',
     `biz_id`           bigint NOT NULL COMMENT '业务id',
     `status`           int    NOT NULL DEFAULT '0' COMMENT '状态: 1 创建事务成功 2  回滚成功  3 完成本地事务成功  4 提交事务成功',
     `is_dead`          int    NOT NULL DEFAULT '0' COMMENT '是否死亡标记: 0 否 1 是',
-    `partition`        varchar(4) NOT NULL COMMENT '分片',
+    `shard`            varchar(4) NOT NULL COMMENT '分片',
     `checked_times`    int    NOT NULL DEFAULT '0' COMMENT '失败检查次数',
     `execute_time`     bigint NOT NULL DEFAULT '0' COMMENT '执行时间',
     `create_time`      bigint NOT NULL DEFAULT '0' COMMENT '创建时间',
@@ -13,7 +13,7 @@ CREATE TABLE `tcc_global_log_order`
     `version`          int    NOT NULL DEFAULT '0' COMMENT '版本号',
     PRIMARY KEY (`id`),
     UNIQUE KEY         `uk_bizid` (`biz_id`),
-    KEY                `idx_status_isdead_partition_executetime` (`status`,`is_dead`,`partition`,`execute_time`)
+    KEY                `idx_status_isdead_shard_executetime` (`status`,`is_dead`,`shard`,`execute_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='全局事务日志表';
 -- 创建订单表
 CREATE TABLE `tcc_demo_order`

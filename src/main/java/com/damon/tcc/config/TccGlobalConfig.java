@@ -26,14 +26,14 @@ public class TccGlobalConfig {
     public static final int DEFAULT_ASYNC_QUEUE_SIZE = 1024;
     /** 默认失败日志分页大小：100 条/页 */
     public static final int DEFAULT_TCC_FAILED_LOG_PAGE_SIZE = 100;
-    /** 默认分片长度：2 位（partition 尾号位数） */
+    /** 默认分片长度：2 位（shard 尾号位数） */
     public static final int DEFAULT_PARTITION_LENGTH = 2;
 
     /** 本地事务执行器，负责将本地业务与全局事务日志纳入同一事务域 */
     private final ILocalTransactionService localTransactionService;
     /** 全局事务日志服务，内部根据 bizType 与数据源创建 */
     private final ITccGlobalLogService tccLogService;
-    /** 业务类型，决定全局/分支日志表名后缀 */
+    /** 业务类型，决定全局/分支日志表名前缀 */
     private final String bizType;
     /** 统一异步线程池核心线程数 */
     private final Integer asyncThreadMinNumber;
@@ -45,7 +45,7 @@ public class TccGlobalConfig {
     private final Integer tccFailedLogPageSize;
     /** 全局事务日志所在数据源 */
     private final DataSource dataSource;
-    /** 分片长度（partition 尾号位数），用于分片扫描日志 */
+    /** 分片长度（shard 尾号位数），用于分片扫描日志 */
     private final Integer partitionLength;
     /** 检查策略：在途保护期、失败次数阈值与指数退避参数 */
     private final TccCheckConfig checkConfig;
@@ -54,7 +54,7 @@ public class TccGlobalConfig {
      * 默认配置：异步线程池 16/32/1024，失败日志分页 100，分片长度 2，
      * 检查策略使用 {@link TccCheckConfig} 的默认值（5 次、20s、2 倍、上限 160s）。
      *
-     * @param bizType                 业务类型，对应日志表名后缀（如 "order"）
+     * @param bizType                 业务类型，对应日志表名前缀（如 "order"）
      * @param localTransactionService 本地事务执行器
      * @param dataSource              全局事务日志数据源
      */
@@ -71,14 +71,14 @@ public class TccGlobalConfig {
      * 异步线程池为全局事务的异步提交、失败检查与死信检查共用的单一线程池；
      * 队列满时由提交线程自己执行任务（CallerRunsPolicy），起到背压作用。
      *
-     * @param bizType                 业务类型，对应日志表名后缀（如 "order"）
+     * @param bizType                 业务类型，对应日志表名前缀（如 "order"）
      * @param localTransactionService 本地事务执行器，将本地业务与全局日志纳入同一事务域
      * @param dataSource              全局事务日志数据源
      * @param asyncThreadMinNumber     异步线程池核心线程数，须大于 0
      * @param asyncThreadMaxNumber     异步线程池最大线程数，须大于 0
      * @param asyncQueueSize           异步线程池队列容量，须大于 0
      * @param tccFailedLogPageSize     失败/死信日志分页查询大小，须大于 0
-     * @param partitionLength          分片长度（partition 尾号位数），须大于 0
+     * @param partitionLength          分片长度（shard 尾号位数），须大于 0
      * @param checkConfig              检查策略配置，不可为 null
      */
     public TccGlobalConfig(
@@ -189,7 +189,7 @@ public class TccGlobalConfig {
         return dataSource;
     }
 
-    /** 获取分片长度（partition 尾号位数） */
+    /** 获取分片长度（shard 尾号位数） */
     public Integer getPartitionLength() {
         return partitionLength;
     }

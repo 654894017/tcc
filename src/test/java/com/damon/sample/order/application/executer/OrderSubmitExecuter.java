@@ -27,21 +27,23 @@ public class OrderSubmitExecuter extends TccGlobalService<Long, Map<String, Bool
         this.pointsGateway = pointsGateway;
     }
 
-    /**
-     * 检查失败的日志，用于检查事务是否需要回滚还是提交
-     */
-    @Override
-    public void executeFailedLogCheck() {
-        super.executeFailedLogCheck();
-    }
 
     /**
      * 检查死亡的日志，用于纠正事务是否需要回滚还是提交
      */
     @Override
-    public void executeDeadLogCheck() {
-        super.executeDeadLogCheck();
+    public void executeDeadLogCheck(Integer shardTotal, Integer shardIndex) {
+        super.executeDeadLogCheck(shardTotal, shardIndex);
     }
+
+    /**
+     * 检查失败的日志，用于检查事务是否需要回滚还是提交
+     */
+    @Override
+    public void executeFailedLogCheck(Integer shardTotal, Integer shardIndex) {
+        super.executeFailedLogCheck(shardTotal, shardIndex);
+    }
+
 
     /**
      * 执行失败日志检查的时候需要回查请求参数（因为事务日志未记录方法请求参数，所以需要回查一下）

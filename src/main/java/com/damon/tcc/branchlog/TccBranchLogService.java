@@ -10,9 +10,9 @@ import javax.sql.DataSource;
 import java.util.List;
 
 public class TccBranchLogService implements ITccBranchLogService {
-    private final String INSETR_TCC_BRANCH_LOG = "insert into tcc_branch_log_%s (biz_id, branch_biz_id, status, last_update_time, create_time, version) values(?, ?, ?, ?, ?, ?)";
-    private final String UPDATE_TCC_BRANCH_LOG = "update tcc_branch_log_%s set status = ?, last_update_time = ?, version = ? where biz_id = ? and branch_biz_id = ? and version = ?";
-    private final String GET_TCC_BRANCH_LOG = "select * from tcc_branch_log_%s where biz_id = ? and branch_biz_id = ?";
+    private final String INSETR_TCC_BRANCH_LOG = "insert into %s_tcc_branch_log (biz_id, branch_biz_id, status, last_update_time, create_time, version) values(?, ?, ?, ?, ?, ?)";
+    private final String UPDATE_TCC_BRANCH_LOG = "update %s_tcc_branch_log set status = ?, last_update_time = ?, version = ? where biz_id = ? and branch_biz_id = ? and version = ?";
+    private final String GET_TCC_BRANCH_LOG = "select * from %s_tcc_branch_log where biz_id = ? and branch_biz_id = ?";
     private final String bizType;
     private final JdbcTemplate jdbcTemplate;
 

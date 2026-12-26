@@ -22,7 +22,7 @@ INSERT INTO `tcc_demo_user_points` (`user_id`, `points`)
 VALUES (12345678, 999999999989989999);
 
 
-CREATE TABLE `tcc_branch_log_order`
+CREATE TABLE `order_tcc_branch_log`
 (
     `id`               bigint NOT NULL AUTO_INCREMENT COMMENT '自增主键',
     `biz_id`           bigint NOT NULL COMMENT '业务id',

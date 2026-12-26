@@ -1,5 +1,6 @@
 package com.damon.tcc.transaction;
 
+import com.damon.tcc.exception.TccLocalTransactionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,7 +16,7 @@ public class DefaultLocalTransactionService implements ILocalTransactionService 
     public <R> R execute(Supplier<R> supplier) {
         boolean isTransactionActive = TransactionSynchronizationManager.isActualTransactionActive();
         if (!isTransactionActive) {
-            log.error("Spring local transaction is not effective, please verify if the transaction configuration is correct.");
+           throw new TccLocalTransactionException("Spring local transaction is not effective, please verify if the transaction configuration is correct.");
         }
         return supplier.get();
     }

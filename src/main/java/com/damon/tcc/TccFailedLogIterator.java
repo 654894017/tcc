@@ -14,7 +14,7 @@ import java.util.function.Function;
 public class TccFailedLogIterator implements Iterator<List<TccGlobalLog>> {
     private final Integer pageSize;
     private final Function<Long, List<TccGlobalLog>> failedLogFunction;
-    private long cursor = Long.MIN_VALUE;
+    private long cursor = 0;
     private boolean hasMore = true;
 
     public TccFailedLogIterator(Integer pageSize, Function<Long, List<TccGlobalLog>> failedLogFunction) {

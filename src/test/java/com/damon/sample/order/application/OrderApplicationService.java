@@ -21,15 +21,14 @@ public class OrderApplicationService implements IOrderApplicationService {
 
     @Override
     public void executeFailedLogCheck() {
-        orderSubmitExecuter.executeFailedLogCheck();
+        orderSubmitExecuter.executeFailedLogCheck(99, 0);
     }
 
 
     @Override
     public void executeDeadLogCheck() {
-        orderSubmitExecuter.executeDeadLogCheck();
+        orderSubmitExecuter.executeDeadLogCheck(99, 0);
     }
-
 
 
 }

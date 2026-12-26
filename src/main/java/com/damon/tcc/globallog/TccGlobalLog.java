@@ -13,7 +13,7 @@ public class TccGlobalLog {
     private int checkedTimes;
     private Long lastUpdateTime;
     private Long createTime;
-    private String partition;
+    private String shard;
     private Integer isDead;
     private Long executeTime;
 
@@ -169,12 +169,12 @@ public class TccGlobalLog {
         this.createTime = createTime;
     }
 
-    public String getPartition() {
-        return partition;
+    public String getShard() {
+        return shard;
     }
 
-    public void setPartition(String partition) {
-        this.partition = partition;
+    public void setShard(String shard) {
+        this.shard = shard;
     }
 
     public Integer getIsDead() {
