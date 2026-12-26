@@ -16,7 +16,7 @@ public class TccPointsBranchConfig {
     private final String bizType = "order";
 
     @Bean
-    public static DataSource dataSource() {
+    public DataSource dataSource() {
         HikariDataSource dataSource = new HikariDataSource();
         dataSource.setUsername("root");
         dataSource.setPassword("root");
@@ -36,7 +36,7 @@ public class TccPointsBranchConfig {
             @Qualifier("pointsDefaultLocalTransactionService") ILocalTransactionService localTransactionService,
             DataSource datasource
     ) {
-        return new TccBranchConfig(datasource, bizType, localTransactionService);
+        return new TccBranchConfig(bizType, localTransactionService, datasource);
     }
 
 

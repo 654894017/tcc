@@ -13,7 +13,7 @@ public class TccBranchConfig {
     private ILocalTransactionService localTransactionService;
     private String bizType;
 
-    public TccBranchConfig(DataSource dataSource, String bizType, ILocalTransactionService localTransactionService) {
+    public TccBranchConfig(String bizType, ILocalTransactionService localTransactionService, DataSource dataSource) {
         this.tccBranchLogService = new TccBranchLogService(dataSource, bizType);
         this.localTransactionService = localTransactionService;
         this.bizType = bizType;
